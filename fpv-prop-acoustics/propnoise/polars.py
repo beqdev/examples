@@ -63,6 +63,27 @@ class Polar:
 
 
 
+def polar_from_table(alpha_deg, cl, cd, label: str = "") -> Polar:
+    """Поляра з таблиці (одне число Re). Поза діапазоном таблиці — плавний перехід
+    до плоскої пластини на 8 град, далі сітка ALPHA_GRID; Re-залежності немає."""
+    a = np.asarray(alpha_deg, float)
+    o = np.argsort(a)
+    a, cl, cd = a[o], np.asarray(cl, float)[o], np.asarray(cd, float)[o]
+    g = ALPHA_GRID
+    ar = np.deg2rad(g)
+    cl_fp, cd_fp = 2.0 * np.sin(ar) * np.cos(ar), 2.0 * np.sin(ar) ** 2 + 0.02
+    cl_t, cd_t = np.interp(g, a, cl), np.interp(g, a, cd)
+    w = np.where(g > a[-1], _smoothstep(g, a[-1], a[-1] + 8.0), np.where(g < a[0], _smoothstep(-g, -a[0], -a[0] + 8.0), 0.0))
+    cl_g = (1 - w) * cl_t + w * cl_fp
+    cd_g = (1 - w) * cd_t + w * np.maximum(cd_fp, cd_t)
+    re = np.array([1.0e3, 1.0e7])
+    return Polar(g.copy(), re, np.vstack([cl_g, cl_g]), np.vstack([cd_g, cd_g]), label=label)
+
+
+def blend_polars(p1: Polar, p2: Polar, w: float) -> Polar:
+    return Polar(p1.alpha_deg, p1.re, (1 - w) * p1.cl + w * p2.cl, (1 - w) * p1.cd + w * p2.cd, label=p1.label)
+
+
 def thin_airfoil_zero_lift(m: float, p: float) -> float:
     """Кут нульової підйомної сили NACA 4-digit за теорією тонкого профілю, рад."""
     if m <= 0 or not (0 < p < 1):
@@ -101,6 +122,8 @@ def thin_airfoil_polar(m: float, p: float, t: float, cl_max: float = 1.1) -> Pol
 
 def polars_for_blade(blade, source: str = "neuralfoil", n_crit: float = 9.0, thickness_step: float = 0.005):
     """Список поляр для кожного елемента (з кешуванням за округленою товщиною)."""
+    if hasattr(blade.design, "polar_at"):          # таблична геометрія з власними полярами
+        return [blade.design.polar_at(x) for x in blade.r / blade.R]
     out = []
     for m, p, t in zip(blade.camber, blade.camber_pos, blade.thickness):
         tq = round(round(float(t) / thickness_step) * thickness_step, 4)

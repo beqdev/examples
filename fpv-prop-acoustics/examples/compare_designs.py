@@ -17,27 +17,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from propnoise import PropellerDesign, analyze, observers_ring  # noqa: E402
+from propnoise import analyze, observers_ring  # noqa: E402
 from propnoise.analysis import Observer  # noqa: E402
 from propnoise.spectra import a_weighting  # noqa: E402
 from propnoise.stl import export_propeller  # noqa: E402
 
-# ---- варіанти ----
-BASE = PropellerDesign("5x4.3x3 базовий", 5.0, 4.3, 3,
-                       notes="узагальнена геометрія типового FPV-пропелера, не копія конкретної моделі")
-
-DESIGNS = [
-    BASE,
-    BASE.with_(name="5x3.5x3 низький крок", pitch_in=3.5),
-    BASE.with_(name="5x4x2 широка хорда", pitch_in=4.0, n_blades=2,
-               chord_root=0.18, chord_max=0.24, chord_tip=0.11),
-    BASE.with_(name="5\" тихий (еліпс+washout+sweep)", planform="elliptic", washout_deg=4.0,
-               sweep_tip=0.12, chord_tip=0.05, te_thickness_mm=0.25),
-    BASE.with_(name="5\" 4 лопаті, рівний крок", n_blades=4, chord_root=0.13, chord_max=0.16, chord_tip=0.07),
-    BASE.with_(name="5\" 4 лопаті, «ножиці» 55°/125°", n_blades=4, chord_root=0.13, chord_max=0.16,
-               chord_tip=0.07, blade_azimuths_deg=[0, 55, 180, 235]),
-    PropellerDesign("7x3.5x2 (більша рама)", 7.0, 3.5, 2, chord_root=0.13, chord_max=0.16, chord_tip=0.07),
-]
+from propnoise.designs import DESIGNS  # noqa: E402
 
 # Валідована категоріальна палітра (dataviz, світла тема), фіксований порядок
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"]

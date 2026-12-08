@@ -1,0 +1,25 @@
+# Кейс рівня 2 для FLOWUnsteady (створено fu.py export)
+[case]
+name = "5_washout_sweep"
+rotor_file = "5_washout_sweep.csv"
+data_path = "database"          # відносно цього файлу
+rpm = 11738.0                 # тяга 2 Н за рівнем 1
+CW = false                      # напрямок обертання на шум в ізольованому роторі не впливає
+pitch_deg = 0.0
+J = 0.0001                      # висіння
+
+[air]
+rho = 1.22501
+mu = 1.78938e-05
+c0 = 340.292
+
+[run]
+fidelity = "mid-low"         # smoke | mid-low | mid-high | high
+record_revs = 4                 # скільки останніх обертів записувати для акустики
+# nrevs = 10                    # перевизначення пресета; також n, nsteps_per_rev, p_per_step
+# paraview = true
+
+[acoustics]
+design = "5\" тихий (еліпс+washout+sweep)"             # параметрична геометрія рівня 1 (для шуму товщини і BPM)
+trip = "heavy"                  # BPM: heavy | light | none
+mics = [[1.0, -45], [1.0, -22.5], [1.0, 0], [1.0, 22.5], [1.0, 45], [1.0, -90]]                 # [відстань м, кут від площини ° ("-" під гвинтом), азимут °]

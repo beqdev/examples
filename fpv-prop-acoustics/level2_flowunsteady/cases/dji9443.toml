@@ -1,0 +1,30 @@
+# Валідаційний кейс: DJI 9443 на висінні, 5400 об/хв (Zawodny, Boyd & Burley 2016).
+# Те саме, що офіційний приклад FLOWUnsteady rotorhover, плюс запис навантажень для акустики.
+#   ./run.sh cases/dji9443.toml                    # mid-low, 10 обертів
+#   ./run.sh cases/dji9443.toml --fidelity=mid-high
+#   python fu.py post cases/dji9443.toml [--fidelity=mid-high]
+[case]
+name = "dji9443"
+rotor_file = "DJI9443.csv"
+data_path = "../../validation/database"   # відносно цього файлу (копія бази FLOWUnsteady)
+rpm = 5400.0
+CW = false
+pitch_deg = 0.0
+J = 0.0001
+
+[air]                       # умови експерименту
+rho = 1.071778
+mu = 1.85508e-5
+c0 = 342.35
+
+[run]
+fidelity = "mid-low"
+record_revs = 4
+
+[acoustics]
+# design не задано -> геометрія для шуму товщини і BPM читається з бази (контури перерізів)
+te_thickness_mm = 0.3
+te_angle_deg = 16.0
+tip_shape = "round"
+trip = "heavy"
+mics = [[1.905, -45.0], [1.905, -22.5], [1.905, 0.0], [1.905, 22.5], [1.905, 45.0]]

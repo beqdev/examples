@@ -78,3 +78,16 @@ def test_unequal_spacing_spreads_tones():
     res = rotor_tonal_noise(src, None, b.azimuths, 15000.0, [0.7, 0, -0.7], AIR)
     # з'являються гармоніки 2, 6 ..., яких немає при рівному кроці
     assert res.spl_loading[1] > 0
+
+
+def test_panels_closed_for_cambered_thin_sections():
+    """Сума n*dS по замкненій поверхні ~ 0 (раніше ламалось для тонких вигнутих профілів)."""
+    d = PropellerDesign("c", 5.0, 4.3, 3, camber=0.06, thickness_root=0.07, thickness_tip=0.05)
+    b = d.discretize(20)
+    pan = panels_from_blade(b, n_chord=16)
+    total = np.abs(pan.normal_area.sum(axis=0))
+    planform = np.sum(b.chord * b.dr)
+    assert total[1] < 0.01 * planform and total[2] < 0.01 * planform
+    # x-компонента — лише незакриті торці (корінь/кінець)
+    vol = np.sum(b.section_area() * b.dr)
+    assert np.sum(pan.pos * pan.normal_area) > 2.0 * vol

@@ -91,11 +91,14 @@ def _to_observer_time(p_src, t_obs, period, n_out, t0):
     return t_grid, out
 
 
-def _loading_pressure(src: LoadingSources, omega, tau, x_obs, air: Air):
-    y, M, Md = _kinematics(src.pos, omega, tau, air.c0)
-    l = _rotate_vectors(src.force, omega, tau)
-    # dl/dtau = Omega x l
-    ld = np.stack([-omega * l[..., 1], omega * l[..., 0], np.zeros_like(l[..., 0])], axis=-1)
+def farassat_loading(y, v, a, l, ld, tau, x_obs, c0):
+    """Формулювання 1A для компактних диполів у загальному вигляді (рух і сила довільні).
+
+    y, v, a — положення, швидкість, прискорення джерел; l — сила, з якою джерело діє на повітря,
+    ld — її похідна за часом джерела. Масиви (n, nt, 3), tau — (nt,).
+    Повертає (p, t_obs) форми (n, nt): тиск у момент приймача t_obs = tau + r/c0.
+    """
+    M, Md = v / c0, a / c0
     rv = x_obs[None, None, :] - y
     r = np.linalg.norm(rv, axis=-1)
     rh = rv / r[..., None]
@@ -106,12 +109,18 @@ def _loading_pressure(src: LoadingSources, omega, tau, x_obs, air: Air):
     lM = np.sum(l * M, axis=-1)
     ldr = np.sum(ld * rh, axis=-1)
     om = 1.0 - Mr
-    c0 = air.c0
     p = (ldr / (c0 * r * om ** 2)
          + (lr - lM) / (r ** 2 * om ** 2)
          + lr * (r * Mdr + c0 * (Mr - M2)) / (c0 * r ** 2 * om ** 3)) / (4 * np.pi)
-    t_obs = tau[None, :] + r / c0
-    return p, t_obs
+    return p, tau[None, :] + r / c0
+
+
+def _loading_pressure(src: LoadingSources, omega, tau, x_obs, air: Air):
+    y, M, Md = _kinematics(src.pos, omega, tau, air.c0)
+    l = _rotate_vectors(src.force, omega, tau)
+    # dl/dtau = Omega x l
+    ld = np.stack([-omega * l[..., 1], omega * l[..., 0], np.zeros_like(l[..., 0])], axis=-1)
+    return farassat_loading(y, M * air.c0, Md * air.c0, l, ld, tau, x_obs, air.c0)
 
 
 def _thickness_pressure(pan: ThicknessPanels, omega, tau, x_obs, air: Air, chunk: int = 4000):
@@ -205,17 +214,17 @@ def loading_from_bemt(res) -> LoadingSources:
 def panels_from_blade(blade, n_chord: int = 16) -> ThicknessPanels:
     """Панелі поверхні між краями елементів (r_edges). Нормалі орієнтуються назовні."""
     sec = blade.section_points(blade.r_edges, n_chord=n_chord)      # (ne, nc, 3)
+    sec = np.concatenate([sec, sec[:, :1]], axis=1)                 # замкнути контур: грань затупленої TE
     A = sec[:-1, :-1]
     Bp = sec[1:, :-1]
     C = sec[1:, 1:]
     D = sec[:-1, 1:]
     centers = 0.25 * (A + Bp + C + D)
     nA = 0.5 * np.cross(C - A, D - Bp)
-    # орієнтувати назовні: від центру перерізу (середнє по контуру) до панелі
-    sec_c = 0.5 * (sec[:-1].mean(axis=1) + sec[1:].mean(axis=1))      # (ne-1, 3)
-    out = centers - sec_c[:, None, :]
-    out[..., 0] = 0.0
-    sgn = np.sign(np.sum(nA * out, axis=-1))
-    sgn[sgn == 0] = 1.0
-    nA = nA * sgn[..., None]
-    return ThicknessPanels(centers.reshape(-1, 3), nA.reshape(-1, 3))
+    # Обхід контуру однаковий для всіх перерізів, тож орієнтація панелей узгоджена.
+    # Загальний знак: за теоремою про дивергенцію sum(x . n dS) = 3V > 0 для зовнішніх нормалей.
+    if np.sum(centers * nA) < 0:
+        nA = -nA
+    centers, nA = centers.reshape(-1, 3), nA.reshape(-1, 3)
+    keep = np.linalg.norm(nA, axis=1) > 1e-14          # вироджені грані (гостра TE) не потрібні
+    return ThicknessPanels(centers[keep], nA[keep])

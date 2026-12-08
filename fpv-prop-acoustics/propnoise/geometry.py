@@ -135,6 +135,10 @@ class PropellerDesign:
         s = np.clip((np.asarray(x) - self.hub_ratio) / (1 - self.hub_ratio), 0, 1)
         return self.rake_tip * s ** 2
 
+    def section_profile(self, x: float, n_chord: int, te_thickness: float):
+        """Профіль перерізу на r/R = x: (xc, y_upper, y_lower) у частках хорди."""
+        return naca4(self.camber, self.camber_pos, float(self.thickness_ratio(x)), n_chord, te_thickness=te_thickness)
+
     def with_(self, **kw) -> "PropellerDesign":
         return replace(self, **kw)
 
@@ -209,7 +213,7 @@ class BladeGeometry:
         out = np.zeros((x.size, 2 * n_chord + 1, 3))
         for i in range(x.size):
             te = min(d.te_thickness_mm * 1e-3 / max(c[i], 1e-6), 0.5 * t[i])
-            xc, yu, yl = naca4(d.camber, d.camber_pos, t[i], n_chord, te_thickness=te)
+            xc, yu, yl = d.section_profile(x[i], n_chord, te)
             xs = np.r_[xc[::-1], xc[1:]]
             zs = np.r_[yl[::-1], yu[1:]]
             # локальні: tangential (вперед, +y) = (0.25 - x)c, нормаль = z*c

@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .venv/
 results/stl/
+level2_flowunsteady/env/
+level2_flowunsteady/cases/**/runs/
+level2_flowunsteady/cases/runs/
